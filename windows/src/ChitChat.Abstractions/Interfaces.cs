@@ -125,8 +125,9 @@ public interface IPlatformServices
     /// <summary>Builds a diagnostic injector scoped to the app's test window.</summary>
     /// <param name="window">Native window containing the dedicated test field.</param>
     ITextInjector CreateTestOutput(nint window);
-    /// <summary>Gets or stores API credentials in the per-user operating system vault.</summary>
-    IOpenAiKeyStore CreateOpenAiKeyStore();
+    /// <summary>Gets or stores a provider's API credential in the per-user operating system vault.</summary>
+    /// <param name="provider">The provider the key belongs to.</param>
+    IApiKeyStore CreateApiKeyStore(AiProvider provider);
     /// <summary>Mutes playback until the returned scope is disposed.</summary>
     IDisposable MutePlayback();
     /// <summary>Plays the cue associated with the start of capture or completion of dictation.</summary>

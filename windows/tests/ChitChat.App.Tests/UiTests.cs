@@ -76,7 +76,7 @@ public sealed class UiTests
             var routes = new[]
             {
                 ("NavDictionary", "Dictionary"), ("NavRecording", "Recording"), ("NavSpeech", "Speech engine"),
-                ("NavText", "Text & AI"), ("NavOpenAI", "OpenAI"), ("NavAccess", "Access & data"),
+                ("NavText", "Text & AI"), ("NavAI", "AI enhancement"), ("NavAccess", "Access & data"),
                 ("NavSetup", "Check my setup"), ("NavHistory", "History"),
             };
             foreach (var (name, title) in routes)
@@ -170,14 +170,14 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
-    public void OpenAISettingsLetTheUserSaveAProtectedKeyAndTestTheConnection()
+    public void AiSettingsLetTheUserSaveAProtectedKeyAndTestTheConnection()
     {
         using var data = new TempData();
         var path = data.PathFor("settings.json");
         var settings = new AppSettings(path);
         settings.Update(settings.Data);
         var keyStore = new MemoryKeyStore();
-        var view = new OpenAiSettingsView(settings, new OpenAiEnhancement(keyStore));
+        var view = new AiSettingsView(settings, new AiEnhancement(_ => keyStore));
         var window = Open(view);
         try
         {
@@ -197,6 +197,46 @@ public sealed class UiTests
             keyStore.Read().ShouldBe(sample);
             File.ReadAllText(path).ShouldNotContain(sample);
             string.IsNullOrEmpty(input.Text).ShouldBeTrue();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task SwitchingProviderDuringARequestDropsItsResult()
+    {
+        using var data = new TempData();
+        var settings = new AppSettings(data.PathFor("settings.json"));
+        var requested = new TaskCompletionSource();
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        using var http = new HttpClient(new PendingHandler(() => { requested.TrySetResult(); return answer.Task; }));
+        var view = new AiSettingsView(settings, new AiEnhancement(_ => new MemoryKeyStore("test-key"), http));
+        var window = Open(view);
+        try
+        {
+            var key = view.GetVisualDescendants().OfType<TextBox>().Single(box => box.PasswordChar != '\0');
+            var speed = view.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Measure speed"));
+            var claude = view.GetVisualDescendants().OfType<RadioButton>().Single(button => Equals(button.Content, "Claude"));
+            speed.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await requested.Task;
+            speed.IsEnabled.ShouldBeFalse();
+            key.Text = "openai-key-not-saved-yet";
+            claude.IsChecked = true;
+            answer.SetResult(new HttpResponseMessage
+            {
+                Content = new StringContent("""
+                    {"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Late."}]}]}
+                    """),
+            });
+            for (var attempt = 0; attempt < 100 && !speed.IsEnabled; attempt++) await Task.Delay(10);
+
+            speed.IsEnabled.ShouldBeTrue();
+            string.IsNullOrEmpty(key.Text).ShouldBeTrue();
+            settings.Data.AiProvider.ShouldBe(AiProvider.Claude);
+            settings.Data.OpenAi.Timings.ShouldBeEmpty();
+            settings.Data.Claude.Timings.ShouldBeEmpty();
+            VisibleLabels(view).ShouldContain("Claude API key");
+            VisibleLabels(view).ShouldNotContain(text => text.Contains("answered", StringComparison.Ordinal) ||
+                text.Contains("Contacting", StringComparison.Ordinal));
         }
         finally { window.Close(); }
     }
@@ -229,11 +269,18 @@ public sealed class UiTests
         public void Dispose() => _storage.Delete(recursive: true);
     }
 
-    private sealed class MemoryKeyStore : IOpenAiKeyStore
+    private sealed class PendingHandler(Func<Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
-        private string? _key;
+        // Ignores cancellation, like a response that arrives just as the user switches provider.
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond();
+    }
+
+    private sealed class MemoryKeyStore(string? key = null) : IApiKeyStore
+    {
+        private string? _key = key;
         public string? Read() => _key;
-        public void Save(string key) => _key = key;
+        public void Save(string value) => _key = value;
         public void Remove() => _key = null;
     }
 }

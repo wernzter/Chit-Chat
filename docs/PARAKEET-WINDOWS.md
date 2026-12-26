@@ -4,17 +4,19 @@ Chit-Chat runs speech recognition on your computer once the model is installed.
 
 ## Install from Chit-Chat
 
-Open **Speech engine**, choose **Parakeet v2** for English or **Parakeet v3** for
-multilingual dictation, then select **Download model**. Allow roughly 700 MB for the
+Open **Speech engine** and select **Download** next to **Parakeet v2** for English or
+**Parakeet v3** for multilingual dictation. Allow roughly 700 MB for the
 model files. Chit-Chat shows progress, verifies the download, and selects the new
 model when it is ready. You can cancel while the files are downloading.
 
-For live transcription in English, choose **Zipformer streaming for English**.
-It downloads about 73 MB and shows partial text while you speak. Turn **Live English
-transcription** off to switch back to your selected Parakeet model.
+For live transcription in English, download **Zipformer**. It is about 73 MB and shows
+partial text while you speak. Select **Use** next to an installed model to switch to it.
 
-If you already have a model, select **Browse** and choose the folder containing the
-three ONNX files and `tokens.txt`. Choose **Use automatic location** to let Chit-Chat
+**Delete** removes a downloaded model that is not in use. Chit-Chat never deletes a model
+folder you added yourself.
+
+If you already have a Parakeet model, select **Browse** under **Your own Parakeet folder**
+and choose the folder containing the three ONNX files and `tokens.txt`. Choose **Use automatic location** to let Chit-Chat
 look for an existing model in its default locations.
 
 ## Download manually

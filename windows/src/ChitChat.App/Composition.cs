@@ -17,17 +17,17 @@ public sealed record WaitingDictation(Guid Id, string Text);
 public sealed class Composition : IAsyncDisposable
 {
     private readonly IPlatformServices? _platform;
-    private readonly OpenAiEnhancement _openAi;
+    private readonly AiEnhancement _ai;
     private readonly LocalAiEnhancement _localAi;
     private readonly LiveCorrectionTracker _corrections;
     private readonly List<WaitingDictation> _waiting = [];
     private SpeechSettingsView? _speechSettings;
-    private OpenAiSettingsView? _openAiSettings;
+    private AiSettingsView? _aiSettings;
     private LocalAiSettingsView? _localAiSettings;
     private string? _unsavedLatestTranscript;
 
     private Composition(AppSettings settings, DictionaryFile dictionary, TranscriptStore history,
-                        IPlatformServices? platform, DictationEngine? engine, OpenAiEnhancement openAi,
+                        IPlatformServices? platform, DictationEngine? engine, AiEnhancement ai,
                         LocalAiEnhancement localAi, LiveCorrectionTracker corrections)
     {
         Settings = settings;
@@ -35,7 +35,7 @@ public sealed class Composition : IAsyncDisposable
         Transcripts = history;
         Engine = engine;
         _platform = platform;
-        _openAi = openAi;
+        _ai = ai;
         _localAi = localAi;
         _corrections = corrections;
         Updates = new ReleaseUpdates(settings);
@@ -61,8 +61,8 @@ public sealed class Composition : IAsyncDisposable
     public int RecoveryCount => _waiting.Count;
     /// <summary>Emits changes to the last dictation, waiting queue, or cloud enhancement status.</summary>
     public event EventHandler? DictationAvailabilityChanged;
-    /// <summary>Reports how the last OpenAI attempt finished.</summary>
-    public string? OpenAiStatus => Settings.Data.OpenAi.Enabled ? _openAi.LastDictationStatus : null;
+    /// <summary>Reports how the last AI enhancement attempt finished.</summary>
+    public string? AiStatus => Settings.Data.OpenAi.Enabled ? _ai.LastDictationStatus : null;
     /// <summary>A correction currently offered for an edit in the original editor.</summary>
     public LiveCorrectionSuggestion? CorrectionSuggestion => _corrections.Suggestion;
     /// <summary>Whether the selected speech model is installed.</summary>
@@ -80,7 +80,7 @@ public sealed class Composition : IAsyncDisposable
         var history = new TranscriptStore(TranscriptStore.DefaultPath);
 
         var services = PlatformFactory.Current;
-        var openAi = new OpenAiEnhancement(services?.CreateOpenAiKeyStore());
+        var ai = new AiEnhancement(services is null ? null : services.CreateApiKeyStore);
         var localAi = new LocalAiEnhancement();
         var corrections = new LiveCorrectionTracker(preferences, dictionary);
         var engine = services is null ? null : new DictationEngine(services.CreateCapture(),
@@ -107,14 +107,14 @@ public sealed class Composition : IAsyncDisposable
                     if (current.CleanupEnabled && current.LocalAi.Enabled)
                         cleaned = await localAi.EnhanceAsync(cleaned, original, current.LocalAi,
                             current.OpenAi.MinimumWords, token).ConfigureAwait(false);
-                    return await openAi.EnhanceAsync(cleaned, original, current.OpenAi, token).ConfigureAwait(false);
+                    return await ai.EnhanceAsync(cleaned, original, current, token).ConfigureAwait(false);
                 },
             });
-        var app = new Composition(preferences, dictionary, history, services, engine, openAi, localAi, corrections);
+        var app = new Composition(preferences, dictionary, history, services, engine, ai, localAi, corrections);
         history.Edited += (_, edit) => app.LearnCorrection(edit);
         history.Changed += (_, _) => app.NotifyDictationAvailability();
         if (engine is null) return app;
-        openAi.DictationStatusChanged += (_, _) => Dispatcher.UIThread.Post(app.NotifyDictationAvailability);
+        ai.DictationStatusChanged += (_, _) => Dispatcher.UIThread.Post(app.NotifyDictationAvailability);
         engine.DeliveryFailed += (_, text) => Dispatcher.UIThread.Post(() =>
         {
             app._waiting.Add(new WaitingDictation(Guid.NewGuid(), text));
@@ -190,8 +190,8 @@ public sealed class Composition : IAsyncDisposable
     /// <summary>The speech configuration page, retained while a model downloads.</summary>
     public Control CreateSpeechSettingsView() => _speechSettings ??= new SpeechSettingsView(Settings);
 
-    /// <summary>The OpenAI configuration page, including connection and prompt tests.</summary>
-    public Control CreateOpenAiSettingsView() => _openAiSettings ??= new OpenAiSettingsView(Settings, _openAi);
+    /// <summary>The AI enhancement page, including connection and prompt tests.</summary>
+    public Control CreateAiSettingsView() => _aiSettings ??= new AiSettingsView(Settings, _ai);
 
     /// <summary>Controls for optional local AI cleanup.</summary>
     public Control CreateLocalAiSettingsView() => _localAiSettings ??= new LocalAiSettingsView(Settings, _localAi);

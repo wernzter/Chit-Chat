@@ -1,3 +1,4 @@
+using ChitChat.Abstractions;
 using ChitChat.Core;
 using ChitChat.Dictionary;
 using ChitChat.Speech;
@@ -74,7 +75,8 @@ public static class SelfTest
         var capture = services.CreateCapture();
         try
         {
-            return services.CreateOutput() is not null && services.CreateOpenAiKeyStore() is not null && !capture.IsCapturing;
+            return services.CreateOutput() is not null &&
+                   Enum.GetValues<AiProvider>().All(provider => services.CreateApiKeyStore(provider) is not null) && !capture.IsCapturing;
         }
         finally
         {

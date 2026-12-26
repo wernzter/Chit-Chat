@@ -139,8 +139,9 @@ public sealed class AiEnhancement(Func<AiProvider, IApiKeyStore>? keyStores, Htt
     /// <param name="originalText">Text from the recognizer, used for the threshold.</param>
     /// <param name="settings">Snapshot of the current preferences, including the chosen provider.</param>
     /// <param name="cancellationToken">Cancels the dictation, including any network request.</param>
+    /// <param name="startedWith">The provider selected when the recording began. Speech meant for one provider is never sent to another.</param>
     public async Task<string> EnhanceAsync(string localText, string originalText, SettingsData settings,
-                                           CancellationToken cancellationToken)
+                                           CancellationToken cancellationToken, AiProvider? startedWith = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!settings.OpenAi.Enabled) return localText;
@@ -150,6 +151,12 @@ public sealed class AiEnhancement(Func<AiProvider, IApiKeyStore>? keyStores, Htt
         if (words < minimum)
         {
             SetDictationStatus($"Used local text. {words} words were below the {minimum}-word AI minimum.");
+            return localText;
+        }
+
+        if (startedWith is not null && startedWith != settings.AiProvider)
+        {
+            SetDictationStatus("Used local text. The AI provider changed after recording started.");
             return localText;
         }
 

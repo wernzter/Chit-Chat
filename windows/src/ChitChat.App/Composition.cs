@@ -83,6 +83,8 @@ public sealed class Composition : IAsyncDisposable
         var ai = new AiEnhancement(services is null ? null : services.CreateApiKeyStore);
         var localAi = new LocalAiEnhancement();
         var corrections = new LiveCorrectionTracker(preferences, dictionary);
+        // Only one dictation runs at a time, so its starting provider needs a single slot.
+        var startedWith = preferences.Data.AiProvider;
         var engine = services is null ? null : new DictationEngine(services.CreateCapture(),
             services.CreateTrigger(preferences.Data.PushToTalkKey, preferences.Data.ShortcutModifiers),
             new ConfiguredModel(preferences), new OptionalOutput(preferences, services.CreateOutput()),
@@ -94,7 +96,11 @@ public sealed class Composition : IAsyncDisposable
                     preferences.Data.CorrectionPopupPosition != RecordingIndicatorPosition.Hidden)),
                 StartFeedback = () => preferences.Data.MuteAudioWhileRecording ? services.MutePlayback() : null,
                 PlayCue = starting => { if (preferences.Data.PlayRecordingSounds) services.PlayRecordingCue(starting); },
-                RecordingStarted = () => Dispatcher.UIThread.Post(corrections.Stop),
+                RecordingStarted = () =>
+                {
+                    startedWith = preferences.Data.AiProvider;
+                    Dispatcher.UIThread.Post(corrections.Stop);
+                },
                 IsSpeechReady = () => HasSpeechModel(preferences.Data),
                 StartStreamingSpeech = hints => preferences.Data.UseStreamingSpeech
                     ? new ZipformerTranscriber().Start(hints) : null,
@@ -107,7 +113,8 @@ public sealed class Composition : IAsyncDisposable
                     if (current.CleanupEnabled && current.LocalAi.Enabled)
                         cleaned = await localAi.EnhanceAsync(cleaned, original, current.LocalAi,
                             current.OpenAi.MinimumWords, token).ConfigureAwait(false);
-                    return await ai.EnhanceAsync(cleaned, original, current, token).ConfigureAwait(false);
+                    // Read again: AI may have been turned off during local cleanup.
+                    return await ai.EnhanceAsync(cleaned, original, preferences.Data, token, startedWith).ConfigureAwait(false);
                 },
             });
         var app = new Composition(preferences, dictionary, history, services, engine, ai, localAi, corrections);

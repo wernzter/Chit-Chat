@@ -58,6 +58,8 @@ final class SettingsStatus {
             }
             modelActivity[model] = nil
             refresh()
+            // Canceling cannot interrupt the final load, so free a model that finished anyway.
+            prepareSelectedEngine()
         }
     }
 
@@ -89,7 +91,10 @@ final class SettingsStatus {
         let warm = engine != .apple && ParakeetModels.isInstalled(engine)
         Task.detached(priority: .utility) {
             await ParakeetModels.shared.unload(except: engine)
-            if warm { _ = try? await ParakeetModels.shared.manager(for: engine) }
+            guard warm else { return }
+            _ = try? await ParakeetModels.shared.manager(for: engine)
+            // The choice may have changed while this model loaded.
+            await ParakeetModels.shared.unload(except: Settings.shared.engine)
         }
     }
 

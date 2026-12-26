@@ -136,6 +136,18 @@ struct ClaudeClientTests {
         #expect(ai.lastDictationStatus == "Last dictation enhanced with Claude Opus 5.6 (Low).")
     }
 
+    @Test func changingProviderAfterRecordingStartsKeepsTheTextLocal() async throws {
+        let (defaults, name) = defaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let ai = AIEnhancement(defaults: defaults, claude: ClaudeClient(transport: { reply($0, polished) }),
+                               readKey: { _ in "test" })
+        ai.enabled = true
+        ai.provider = .claude
+        #expect(try await ai.enhance("Local text", startedWith: .openAI) == "Local text")
+        #expect(ai.lastDictationStatus == "Used local text: the AI provider changed after recording started.")
+        #expect(try await ai.enhance("Local text", startedWith: .claude) == "Polished text.")
+    }
+
     @Test func refreshPersistsReportedEffortsAndSurvivesAProviderSwitch() async {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }

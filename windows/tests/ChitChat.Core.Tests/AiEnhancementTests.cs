@@ -237,6 +237,19 @@ public sealed class AiEnhancementTests
     }
 
     [Fact]
+    public async Task Changing_provider_after_recording_starts_keeps_the_text_local()
+    {
+        using var http = Http((_, _) => Task.FromResult(
+            Json("""{"stop_reason":"end_turn","content":[{"type":"text","text":"Polished."}]}""")));
+        var service = new AiEnhancement(_ => new MemoryKey(FakeKey), http);
+        var settings = Enabled(AiProvider.Claude);
+
+        Assert.Equal("Local.", await service.EnhanceAsync("Local.", "example", settings, default, AiProvider.OpenAi));
+        Assert.Equal("Used local text. The AI provider changed after recording started.", service.LastDictationStatus);
+        Assert.Equal("Polished.", await service.EnhanceAsync("Local.", "example", settings, default, AiProvider.Claude));
+    }
+
+    [Fact]
     public async Task Claude_request_has_the_framed_text_and_only_the_selected_effort()
     {
         using var http = Http(async (request, cancellationToken) =>

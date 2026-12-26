@@ -232,7 +232,8 @@ final class DictationController {
         if enhancement.enabled {
             enhancing = DictationCleanup.allowsAI(raw, minimumWords: minimum)
             do {
-                text = try await enhancement.enhance(text, originalText: raw, minimumWords: minimum)
+                text = try await enhancement.enhance(text, originalText: raw, minimumWords: minimum,
+                                                     startedWith: recording.aiProvider)
             } catch {
                 if owns(recording) { resetDisplay() }
                 return
@@ -318,6 +319,7 @@ final class DictationController {
     private final class Recording {
         let target: InsertionDestination?
         let engineName: String
+        let aiProvider = AIEnhancement.shared.provider
 
         var lifecycle: Task<Void, Never>?
         var frames: AsyncStream<AudioChunk>.Continuation?

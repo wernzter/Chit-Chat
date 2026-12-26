@@ -264,11 +264,18 @@ final class AIEnhancement {
     }
 
     /// A failed enhancement must never lose a dictation or insert partial API output.
-    func enhance(_ localText: String, originalText: String? = nil, minimumWords: Int = 0) async throws -> String {
+    /// `startedWith` is the provider selected when the recording began: speech meant for one
+    /// provider is never sent to another.
+    func enhance(_ localText: String, originalText: String? = nil, minimumWords: Int = 0,
+                 startedWith: AIProvider? = nil) async throws -> String {
         guard enabled else { return localText }
         let original = originalText ?? localText
         guard DictationCleanup.allowsAI(original, minimumWords: minimumWords) else {
             lastDictationStatus = "Used local text: \(DictationCleanup.wordCount(original)) words, below the \(minimumWords)-word AI minimum."
+            return localText
+        }
+        guard startedWith == nil || startedWith == provider else {
+            lastDictationStatus = "Used local text: the AI provider changed after recording started."
             return localText
         }
         let selected = selection(prompt: prompt)

@@ -25,7 +25,7 @@ struct AISettingsView: View {
             Divider()
             AIWordLimitSetting()
         }
-        SettingsCard(title: "Provider", detail: "Each provider remembers its own key, model and reasoning effort.") {
+        SettingsCard(title: "Provider", detail: "Each remembers its own key, model and reasoning effort. A switch applies to your next recording.") {
             HStack(spacing: DS.Space.base) {
                 ForEach(AIProvider.allCases, id: \.self, content: providerButton)
             }

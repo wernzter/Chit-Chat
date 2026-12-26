@@ -62,6 +62,6 @@ enum AIReasoning {
 
     static func explanation(for options: [ReasoningEffort]) -> String {
         if options.count == 1 { return "Chit-Chat has no verified effort levels for this model, so it uses the model’s default." }
-        return options.contains(.off) ? "Lower is faster. Off skips reasoning." : "Lower is faster. This model always reasons."
+        return options.contains(.off) ? "Lower is faster. Off skips reasoning." : "Lower is faster."
     }
 }

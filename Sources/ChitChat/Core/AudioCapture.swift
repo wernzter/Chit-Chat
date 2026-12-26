@@ -17,13 +17,7 @@ final class AudioCapture {
             throw CaptureFailure.noInput
         }
 
-        let bridge = try MicrophoneTap(source: deviceFormat, output: outputFormat)
-        mic.installTap(onBus: 0, bufferSize: 2048, format: deviceFormat) { buffer, _ in
-            onLevel(MicrophoneTap.level(buffer))
-            if let audio = bridge.makeOwnedChunk(buffer) {
-                onBuffer(audio)
-            }
-        }
+        try Self.tap(mic, format: deviceFormat, outputFormat: outputFormat, onBuffer: onBuffer, onLevel: onLevel)
 
         do {
             engine.prepare()
@@ -40,6 +34,19 @@ final class AudioCapture {
         runningEngine = nil
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+    }
+
+    static func tap(_ node: AVAudioNode, format: AVAudioFormat, outputFormat: AVAudioFormat,
+                    onBuffer: @escaping @Sendable (AudioChunk) -> Void,
+                    onLevel: @escaping @Sendable (Float) -> Void) throws {
+        let bridge = try MicrophoneTap(source: format, output: outputFormat)
+        // Core Audio calls this on its own thread, so it must not inherit the main actor.
+        node.installTap(onBus: 0, bufferSize: 2048, format: format) { @Sendable buffer, _ in
+            onLevel(MicrophoneTap.level(buffer))
+            if let audio = bridge.makeOwnedChunk(buffer) {
+                onBuffer(audio)
+            }
+        }
     }
 
     private enum CaptureFailure: LocalizedError {

@@ -82,14 +82,14 @@ public partial class App : Application
             data with { LocalAi = data.LocalAi with { Enabled = !data.LocalAi.Enabled } });
         var sounds = Toggle("Recording sounds", data => data with { PlayRecordingSounds = !data.PlayRecordingSounds });
         var mute = Toggle("Mute audio while recording", data => data with { MuteAudioWhileRecording = !data.MuteAudioWhileRecording });
-        var openAi = Toggle("OpenAI enhancement", data => data with { OpenAi = data.OpenAi with { Enabled = !data.OpenAi.Enabled } });
-        var openAiStatus = new NativeMenuItem { IsEnabled = false };
+        var ai = Toggle("AI enhancement", data => data with { OpenAi = data.OpenAi with { Enabled = !data.OpenAi.Enabled } });
+        var aiStatus = new NativeMenuItem { IsEnabled = false };
         menu.Items.Add(cleanup);
         menu.Items.Add(smart);
         menu.Items.Add(sounds);
         menu.Items.Add(mute);
-        menu.Items.Add(openAi);
-        menu.Items.Add(openAiStatus);
+        menu.Items.Add(ai);
+        menu.Items.Add(aiStatus);
         var update = new NativeMenuItem("View Chit-Chat update");
         update.Click += async (_, _) =>
         {
@@ -150,9 +150,10 @@ public partial class App : Application
             smart.IsChecked = data.LocalAi.Enabled;
             sounds.IsChecked = data.PlayRecordingSounds;
             mute.IsChecked = data.MuteAudioWhileRecording;
-            openAi.IsChecked = data.OpenAi.Enabled;
-            openAiStatus.Header = session.OpenAiStatus;
-            openAiStatus.IsVisible = !string.IsNullOrWhiteSpace(session.OpenAiStatus);
+            ai.Header = $"AI enhancement ({data.AiProvider.Name()})";
+            ai.IsChecked = data.OpenAi.Enabled;
+            aiStatus.Header = session.AiStatus;
+            aiStatus.IsVisible = !string.IsNullOrWhiteSpace(session.AiStatus);
             update.IsVisible = session.Updates.Available is not null;
         }
     }

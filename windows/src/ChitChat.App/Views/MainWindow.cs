@@ -14,7 +14,7 @@ namespace ChitChat.App.Views;
 /// <summary>The Windows dictation workspace.</summary>
 public sealed class MainWindow : Window
 {
-    private enum WorkspacePage { History, Dictionary, Recording, Speech, Text, OpenAI, Access, Setup }
+    private enum WorkspacePage { History, Dictionary, Recording, Speech, Text, AI, Access, Setup }
 
     private static readonly Dictionary<WorkspacePage, (string Title, string Detail, string Icon)> Pages = new()
         {
@@ -28,7 +28,7 @@ public sealed class MainWindow : Window
                 "M9 6 H11 V14 H9 Z M5 8 H7 V12 H5 Z M13 4 H15 V16 H13 Z M17 8 H19 V12 H17 Z M1 9 H3 V11 H1 Z"),
             [WorkspacePage.Text] = ("Text & AI", "Choose how transcripts are cleaned up before insertion.",
                 "M3 4 H17 V6 H3 Z M3 9 H13 V11 H3 Z M3 14 H10 V16 H3 Z M12 15 L14 17 L18 12 L19 13 L14 20 L11 17 Z"),
-            [WorkspacePage.OpenAI] = ("OpenAI", "Configure optional cloud enhancement for your transcripts.",
+            [WorkspacePage.AI] = ("AI enhancement", "Polish transcripts with OpenAI or Claude before insertion.",
                 "M10 1 L12 8 L19 10 L12 12 L10 19 L8 12 L1 10 L8 8 Z"),
             [WorkspacePage.Access] = ("Access & data", "Check access and find the files Chit-Chat stores locally.",
                 "M10 1 L17 4 V10 C17 14 14 17 10 19 C6 17 3 14 3 10 V4 Z M10 4 L5 6 V10 C5 13 7 15 10 17 C13 15 15 13 15 10 V6 Z"),
@@ -256,7 +256,7 @@ public sealed class MainWindow : Window
         var settingsLabel = GroupLabel("Settings");
         settingsLabel.Margin = new Thickness(10, 16, 0, 4);
         paths.Children.Add(settingsLabel);
-        foreach (var setting in new[] { WorkspacePage.Recording, WorkspacePage.Speech, WorkspacePage.Text, WorkspacePage.OpenAI, WorkspacePage.Access })
+        foreach (var setting in new[] { WorkspacePage.Recording, WorkspacePage.Speech, WorkspacePage.Text, WorkspacePage.AI, WorkspacePage.Access })
             paths.Children.Add(CreateNavigation(setting));
 
         var footer = new StackPanel { Spacing = 6 };
@@ -420,8 +420,8 @@ public sealed class MainWindow : Window
             WorkspacePage.Dictionary => new DictionaryView(_session.Dictionary),
             WorkspacePage.Recording => ViewKit.Scroll(WorkspacePreferences.Recording(_session)),
             WorkspacePage.Speech => ViewKit.Scroll(_session.CreateSpeechSettingsView()),
-            WorkspacePage.Text => ViewKit.Scroll(WorkspacePreferences.Text(_session, () => Navigate(WorkspacePage.OpenAI))),
-            WorkspacePage.OpenAI => ViewKit.Scroll(_session.CreateOpenAiSettingsView()),
+            WorkspacePage.Text => ViewKit.Scroll(WorkspacePreferences.Text(_session, () => Navigate(WorkspacePage.AI))),
+            WorkspacePage.AI => ViewKit.Scroll(_session.CreateAiSettingsView()),
             WorkspacePage.Access => ViewKit.Scroll(WorkspacePreferences.Access(_session, OpenSetup, OpenReleaseAsync)),
             WorkspacePage.Setup => ViewKit.Scroll(_session.CreateSetupCheckView()),
             _ => throw new ArgumentOutOfRangeException(nameof(page)),

@@ -93,9 +93,19 @@ public sealed class SpeechModelInstaller
     private static string ManagedLibrary => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChitChat", "models", "downloads");
 
-    internal static string InstalledModelPath(SpeechModelVariant variant) => Path.Combine(ManagedLibrary, Models[variant].Folder);
+    /// <summary>Returns the folder Chit-Chat downloads the model to.</summary>
+    /// <param name="variant">The model variant.</param>
+    public static string InstalledModelPath(SpeechModelVariant variant) => Path.Combine(ManagedLibrary, Models[variant].Folder);
 
-    internal static bool IsComplete(string? directory, SpeechModelVariant variant)
+    /// <summary>Finds an installed copy of the model, preferring the one Chit-Chat downloaded.</summary>
+    /// <param name="variant">The model variant.</param>
+    public static string? Locate(SpeechModelVariant variant) => ParakeetTranscriber.DefaultSearchPaths()
+        .Prepend(InstalledModelPath(variant)).FirstOrDefault(path => IsComplete(path, variant));
+
+    /// <summary>Checks whether a folder contains this exact model.</summary>
+    /// <param name="directory">The folder to check.</param>
+    /// <param name="variant">The model variant.</param>
+    public static bool IsComplete(string? directory, SpeechModelVariant variant)
     {
         if (string.IsNullOrWhiteSpace(directory)) return false;
         try
@@ -166,6 +176,17 @@ public sealed class SpeechModelInstaller
             try { if (Directory.Exists(work)) Directory.Delete(work, recursive: true); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>Deletes the copy of the model that Chit-Chat downloaded. Other folders are never touched.</summary>
+    /// <param name="variant">The model variant.</param>
+    public void Delete(SpeechModelVariant variant)
+    {
+        var folder = _models[variant].Folder;
+        // Moving first keeps the model whole if a file is in use, and keeps leftovers from blocking a new download.
+        var discarded = Path.Combine(_library, $".{folder}-{Guid.NewGuid():N}.partial");
+        Directory.Move(Path.Combine(_library, folder), discarded);
+        Directory.Delete(discarded, recursive: true);
     }
 
     private static bool HasExpectedFiles(string folder, DownloadModel model)

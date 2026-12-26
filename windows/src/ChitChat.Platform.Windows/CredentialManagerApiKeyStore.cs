@@ -7,10 +7,10 @@ using ChitChat.Abstractions;
 
 namespace ChitChat.Platform.Windows;
 
-/// <summary>Stores the OpenAI API key in Windows Credential Manager for the current Windows account.</summary>
-public sealed class CredentialManagerOpenAiKeyStore : IOpenAiKeyStore
+/// <summary>Stores an API key in Windows Credential Manager for the current Windows account.</summary>
+/// <param name="target">The credential's name in Credential Manager.</param>
+public sealed class CredentialManagerApiKeyStore(string target) : IApiKeyStore
 {
-    private const string Target = "ChitChat/OpenAI";
     private const uint Generic = 1;
     private const uint LocalMachine = 2;
     private const int NotFound = 1168;
@@ -19,7 +19,7 @@ public sealed class CredentialManagerOpenAiKeyStore : IOpenAiKeyStore
     /// <inheritdoc />
     public string? Read()
     {
-        if (!CredRead(Target, Generic, 0, out var handle))
+        if (!CredRead(target, Generic, 0, out var handle))
         {
             var error = Marshal.GetLastPInvokeError();
             if (error == NotFound) return null;
@@ -64,7 +64,7 @@ public sealed class CredentialManagerOpenAiKeyStore : IOpenAiKeyStore
             var credential = new Credential
             {
                 Type = Generic,
-                TargetName = Target,
+                TargetName = target,
                 BlobSize = (uint)bytes.Length,
                 Blob = pin.AddrOfPinnedObject(),
                 Persist = LocalMachine,
@@ -82,7 +82,7 @@ public sealed class CredentialManagerOpenAiKeyStore : IOpenAiKeyStore
     /// <inheritdoc />
     public void Remove()
     {
-        if (CredDelete(Target, Generic, 0)) return;
+        if (CredDelete(target, Generic, 0)) return;
         var error = Marshal.GetLastPInvokeError();
         if (error != NotFound) throw new Win32Exception(error);
     }

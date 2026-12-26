@@ -21,7 +21,7 @@ the text available in the notification area. In supported editors, correcting an
 word can offer a dictionary entry with a 10-second cancel countdown. You can also edit,
 copy, and delete saved transcripts from **History**.
 
-**Text & AI** includes basic local cleanup and optional on-device smart cleanup with a
+**Cleanup** includes basic local cleanup and optional on-device smart cleanup with a
 local Ollama model. **AI enhancement** polishes transcripts with OpenAI or Claude. For each
 provider you can save and test an API key, choose a model and reasoning effort, and compare
 measured speed. The prompt is shared. Turning it on sends the transcript and prompt to the

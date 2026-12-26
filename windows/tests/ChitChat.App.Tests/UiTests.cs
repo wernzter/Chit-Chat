@@ -76,7 +76,7 @@ public sealed class UiTests
             var routes = new[]
             {
                 ("NavDictionary", "Dictionary"), ("NavRecording", "Recording"), ("NavSpeech", "Speech engine"),
-                ("NavText", "Text & AI"), ("NavAI", "AI enhancement"), ("NavAccess", "Access & data"),
+                ("NavText", "Cleanup"), ("NavAI", "AI enhancement"), ("NavAccess", "Access & data"),
                 ("NavSetup", "Check my setup"), ("NavHistory", "History"),
             };
             foreach (var (name, title) in routes)

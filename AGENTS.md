@@ -1,8 +1,8 @@
 # Chit-Chat development
 
 Chit-Chat records speech while a shortcut is active, transcribes it, and offers the result to
-the original editor. macOS uses SwiftUI and offers Apple Speech, Parakeet v2 and v3, and optional
-text enhancement through OpenAI or Claude. The Windows app uses Avalonia and local Parakeet.
+the original editor. macOS uses SwiftUI and offers Apple Speech and Parakeet v2 and v3. The Windows
+app uses Avalonia and local Parakeet. Both offer optional text enhancement through OpenAI or Claude.
 
 ## Checks
 

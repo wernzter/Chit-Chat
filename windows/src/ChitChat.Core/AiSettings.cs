@@ -201,10 +201,11 @@ public static partial class AiReasoning
         "gpt-5.2" or "gpt-5.4" or "gpt-5.4-mini" or "gpt-5.4-nano" or "gpt-5.5" =>
             [ReasoningEffort.ModelDefault, ReasoningEffort.Off, ReasoningEffort.Low,
              ReasoningEffort.Medium, ReasoningEffort.High, ReasoningEffort.ExtraHigh],
-        "gpt-5.6" or "gpt-5.6-sol" or "gpt-5.6-terra" or "gpt-5.6-luna" =>
+        "gpt-5.6" or "gpt-5.6-sol" or "gpt-5.6-terra" or "gpt-5.6-luna" or
+        "gpt-6-sol" or "gpt-6-luna" or "gpt-6.1-terra" =>
             [ReasoningEffort.ModelDefault, ReasoningEffort.Off, ReasoningEffort.Low, ReasoningEffort.Medium,
              ReasoningEffort.High, ReasoningEffort.ExtraHigh, ReasoningEffort.Maximum],
-        "gpt-6-astra" =>
+        "gpt-6-astra" or "gpt-6.1-sol" or "gpt-6.3-astra" =>
             [ReasoningEffort.ModelDefault, ReasoningEffort.Low, ReasoningEffort.Medium, ReasoningEffort.High,
              ReasoningEffort.ExtraHigh, ReasoningEffort.Maximum],
         "gpt-5.2-codex" or "gpt-5.3-codex" =>

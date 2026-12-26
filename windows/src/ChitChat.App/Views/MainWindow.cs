@@ -26,7 +26,7 @@ public sealed class MainWindow : Window
                 "M2 5 H18 V15 H2 Z M4 7 V13 H16 V7 Z M5 8 H7 V10 H5 Z M9 8 H11 V10 H9 Z M13 8 H15 V10 H13 Z M7 11 H13 V12 H7 Z"),
             [WorkspacePage.Speech] = ("Speech engine", "Set up the on-device model that turns speech into text.",
                 "M9 6 H11 V14 H9 Z M5 8 H7 V12 H5 Z M13 4 H15 V16 H13 Z M17 8 H19 V12 H17 Z M1 9 H3 V11 H1 Z"),
-            [WorkspacePage.Text] = ("Text & AI", "Choose how transcripts are cleaned up before insertion.",
+            [WorkspacePage.Text] = ("Cleanup", "Choose how transcripts are cleaned up before insertion.",
                 "M3 4 H17 V6 H3 Z M3 9 H13 V11 H3 Z M3 14 H10 V16 H3 Z M12 15 L14 17 L18 12 L19 13 L14 20 L11 17 Z"),
             [WorkspacePage.AI] = ("AI enhancement", "Polish transcripts with OpenAI or Claude before insertion.",
                 "M10 1 L12 8 L19 10 L12 12 L10 19 L8 12 L1 10 L8 8 Z"),

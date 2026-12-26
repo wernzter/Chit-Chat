@@ -19,6 +19,7 @@ public enum RecordingIndicatorPosition
 public sealed record SettingsData
 {
     private OpenAiSettings _openAi = new();
+    private ClaudeSettings _claude = new();
     private LocalAiSettings _localAi = new();
 
     /// <summary>Virtual-key code to begin and end a recording. Defaults to right Control.</summary>
@@ -43,8 +44,12 @@ public sealed record SettingsData
     public bool LearnFromEdits { get; init; } = true;
     /// <summary>Optional on-device language model for smart cleanup.</summary>
     public LocalAiSettings LocalAi { get => _localAi; init => _localAi = value ?? new LocalAiSettings(); }
-    /// <summary>Optional cloud enhancement preferences. The API key lives in Windows Credential Manager.</summary>
+    /// <summary>The provider used for optional cloud enhancement.</summary>
+    public AiProvider AiProvider { get; init; }
+    /// <summary>OpenAI models and the shared enhancement preferences. API keys live in Windows Credential Manager.</summary>
     public OpenAiSettings OpenAi { get => _openAi; init => _openAi = value ?? new OpenAiSettings(); }
+    /// <summary>Claude models.</summary>
+    public ClaudeSettings Claude { get => _claude; init => _claude = value ?? new ClaudeSettings(); }
     /// <summary>A custom speech model location, if selected.</summary>
     public string? ModelDirectory { get; init; }
     /// <summary>Whether to use the on-device streaming speech engine.</summary>
@@ -55,6 +60,15 @@ public sealed record SettingsData
     public bool KeepHistory { get; init; } = true;
     /// <summary>The release whose update notice the user dismissed.</summary>
     public string? DismissedUpdateVersion { get; init; }
+
+    /// <summary>Gets a provider's model preferences.</summary>
+    /// <param name="provider">The provider.</param>
+    public AiModelSettings ModelsFor(AiProvider provider) => provider == AiProvider.Claude ? Claude : OpenAi;
+
+    /// <summary>Copies the preferences with new model preferences for the provider they belong to.</summary>
+    /// <param name="models">The updated preferences.</param>
+    public SettingsData WithModels(AiModelSettings models) =>
+        models is ClaudeSettings claude ? this with { Claude = claude } : this with { OpenAi = (OpenAiSettings)models };
 }
 
 /// <summary>Loads and updates local application preferences.</summary>

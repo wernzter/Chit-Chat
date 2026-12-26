@@ -1,8 +1,8 @@
 # Chit-Chat development
 
 Chit-Chat records speech while a shortcut is active, transcribes it, and offers the result to
-the original editor. macOS uses SwiftUI and offers Apple Speech, Parakeet, and optional OpenAI
-text enhancement. The Windows app uses Avalonia and local Parakeet.
+the original editor. macOS uses SwiftUI and offers Apple Speech and Parakeet v2 and v3. The Windows
+app uses Avalonia and local Parakeet. Both offer optional text enhancement through OpenAI or Claude.
 
 ## Checks
 
@@ -35,7 +35,7 @@ culture-independent comparison so the behavior agrees on both platforms.
 - Use `make install` for an installed build. Read [the signing guide](docs/LOCAL-SIGNING.md)
   before altering signing or troubleshooting macOS permission grants. Reset permissions only
   for the Chit-Chat bundle ID.
-- Treat dictation text, other apps' text, and OpenAI credentials as sensitive. Keep them out of
+- Treat dictation text, other apps' text, and API credentials as sensitive. Keep them out of
   build output and application logs.
 
 ## Windows

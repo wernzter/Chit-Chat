@@ -154,15 +154,15 @@ internal static class WorkspacePreferences
         };
         return ViewKit.Column(
             ViewKit.Section("Short dictations", ViewKit.Field("Minimum words for AI", minimum),
-                ViewKit.Note("Shorter dictations skip on-device smart cleanup and OpenAI. Set 0 to use AI at any length.")),
+                ViewKit.Note("Shorter dictations skip on-device smart cleanup and AI enhancement. Set 0 to use AI at any length.")),
             ViewKit.Section("Transcript cleanup",
             SavedToggle("Clean up text", settings, data => data.CleanupEnabled,
                 (data, value) => data with { CleanupEnabled = value }),
             ViewKit.Note("Remove filler sounds and tidy spacing and punctuation before inserting your text.")),
             session.CreateLocalAiSettingsView(),
             ViewKit.Section("AI enhancement",
-                ViewKit.Note("OpenAI runs after local cleanup. Dictionary corrections apply last."),
-                ViewKit.Action("Open OpenAI settings", openCloud)));
+                ViewKit.Note("OpenAI or Claude can polish the text after local cleanup. Dictionary corrections apply last."),
+                ViewKit.Action("Open AI enhancement", openCloud)));
     }
 
     internal static Control Access(Composition session, Action openSetup, Func<Version, Task> openRelease)

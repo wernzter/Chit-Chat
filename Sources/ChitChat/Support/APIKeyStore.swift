@@ -3,12 +3,13 @@ import Security
 import LocalAuthentication
 
 /// User-requested local storage. Kept outside the signed bundle, preferences, and repo.
-struct OpenAIKeyStore {
+struct APIKeyStore {
     let fileURL: URL
 
-    init(fileURL: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("ChitChat/Private/openai-api-key")) {
-        self.fileURL = fileURL
+    init(fileURL: URL) { self.fileURL = fileURL }
+
+    init(provider: AIProvider) {
+        fileURL = AppStorage.supportDirectory.appendingPathComponent("ChitChat/Private/\(provider.keyFileName)")
     }
 
     func read() throws -> String? {
@@ -34,11 +35,11 @@ struct OpenAIKeyStore {
     }
 }
 
-/// Only called once at app startup. Normal key reads/saves/deletes are file-only.
+/// OpenAI only: Claude keys never lived in the Keychain. Called once at app startup. Normal key reads/saves/deletes are file-only.
 enum OpenAIKeyMigration {
     static let attemptedKey = "openAI.localKeyMigrationAttempted"
 
-    static func run(store: OpenAIKeyStore, defaults: UserDefaults,
+    static func run(store: APIKeyStore, defaults: UserDefaults,
                     readLegacy: () throws -> String? = LegacyOpenAIKeychain.readWithoutPrompt,
                     removeLegacy: () throws -> Void = LegacyOpenAIKeychain.removeWithoutPrompt) -> String? {
         guard !defaults.bool(forKey: attemptedKey) else { return nil }
@@ -77,13 +78,13 @@ enum LegacyOpenAIKeychain {
         var result: CFTypeRef?
         let status = try withoutInteraction { SecItemCopyMatching(request as CFDictionary, &result) }
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess else { throw OpenAIError.missingKey }
+        guard status == errSecSuccess else { throw AIError.missingKey }
         return (result as? Data).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     static func removeWithoutPrompt() throws {
         let status = try withoutInteraction { SecItemDelete(query as CFDictionary) }
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw OpenAIError.missingKey }
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw AIError.missingKey }
     }
 
     private static func withoutInteraction<T>(_ operation: () -> T) throws -> T {
@@ -91,7 +92,7 @@ enum LegacyOpenAIKeychain {
         // modern authentication; legacy ACL/password dialogs need this legacy switch.
         var allowed: DarwinBoolean = true
         guard SecKeychainGetUserInteractionAllowed(&allowed) == errSecSuccess,
-              SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else { throw OpenAIError.missingKey }
+              SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else { throw AIError.missingKey }
         defer { SecKeychainSetUserInteractionAllowed(allowed.boolValue) }
         return operation()
     }

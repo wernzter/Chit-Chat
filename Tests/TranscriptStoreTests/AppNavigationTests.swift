@@ -9,14 +9,14 @@ import Testing
         #expect(navigation.page == .history)
         navigation.showSettings()
         #expect(navigation.page == .recording)
-        navigation.select(.openAI)
+        navigation.select(.enhancement)
         navigation.select(.history)
         navigation.showSettings()
-        #expect(navigation.page == .openAI)
+        #expect(navigation.page == .enhancement)
         navigation.showSetup()
         #expect(navigation.page == .setup)
         navigation.showSettings()
-        #expect(navigation.page == .openAI)
+        #expect(navigation.page == .enhancement)
         #expect(opens == 4)
     }
 }

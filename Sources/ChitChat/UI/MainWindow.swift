@@ -7,6 +7,7 @@ struct MainWindow: View {
     let setup: SetupCheck
     @Environment(\.openWindow) private var openWindow
     @State private var settings = Settings.shared
+    @State private var ai = AIEnhancement.shared
 
     var body: some View {
         HStack(spacing: DS.Space.hair) {
@@ -40,7 +41,7 @@ struct MainWindow: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: DS.Space.snug) {
+        VStack(alignment: .leading, spacing: DS.Space.tight) {
             HStack(spacing: DS.Space.base) {
                 Image(systemName: "waveform")
                     .font(DS.Font.brandIcon)
@@ -54,14 +55,10 @@ struct MainWindow: View {
             navigationRow(.history)
             navigationRow(.dictionary)
             groupLabel("Settings").padding(.top, DS.Space.roomy)
-            ForEach([AppPage.recording, .speech, .cleanup, .openAI, .access], id: \.self) { navigationRow($0) }
+            ForEach([AppPage.recording, .speech, .cleanup, .enhancement, .access], id: \.self) { navigationRow($0) }
             Spacer(minLength: DS.Space.roomy)
             Divider()
             navigationRow(.setup)
-            Label(settings.engine.displayName, systemImage: "cpu")
-                .font(DS.Font.caption)
-                .foregroundStyle(DS.Color.inkSecondary)
-                .padding(DS.Space.base)
         }
         .padding(.horizontal, DS.Space.base)
         .padding(.bottom, DS.Space.base)
@@ -75,16 +72,32 @@ struct MainWindow: View {
             .padding(.bottom, DS.Space.tight)
     }
 
+    /// What each choice is set to now, readable without opening its page.
+    private func currentValue(_ page: AppPage) -> String? {
+        switch page {
+        case .speech: settings.engine.displayName
+        case .enhancement: ai.enabled ? AIProvider.displayName(ai.model) : "Off"
+        default: nil
+        }
+    }
+
     private func navigationRow(_ page: AppPage) -> some View {
         Button { navigation.select(page) } label: {
             HStack(spacing: DS.Space.base) {
                 Image(systemName: page.icon).frame(width: DS.Layout.navigationIconWidth)
-                Text(page.title)
+                VStack(alignment: .leading, spacing: DS.Space.hair) {
+                    Text(page.title)
+                    if let value = currentValue(page) {
+                        Text(value).font(DS.Font.caption).foregroundStyle(DS.Color.inkSecondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                }
                 Spacer(minLength: DS.Space.tight)
             }
-            .font(DS.Font.bodyEmphasis)
+            .font(DS.Preferences.navigationFont)
             .foregroundStyle(navigation.page == page ? DS.Color.accent : DS.Color.inkSecondary)
-            .padding(DS.Space.base)
+            .padding(.horizontal, DS.Space.base)
+            .padding(.vertical, DS.Space.snug)
             .background(navigation.page == page ? DS.Color.accentSoft : .clear,
                         in: RoundedRectangle(cornerRadius: DS.Radius.control))
             .contentShape(Rectangle())

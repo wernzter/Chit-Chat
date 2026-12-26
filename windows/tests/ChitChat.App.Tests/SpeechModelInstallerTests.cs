@@ -137,6 +137,21 @@ public sealed class SpeechModelInstallerTests : IDisposable
         Assert.Contains("Apache License", await File.ReadAllTextAsync(Path.Combine(path, "LICENSE.txt")));
     }
 
+    [Fact]
+    public async Task DeletesOnlyTheDownloadedModelFolder()
+    {
+        using var client = new HttpClient(new RespondingHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(ModelBytes) }));
+        var custom = _root.CreateSubdirectory("custom");
+        await File.WriteAllBytesAsync(Path.Combine(custom.FullName, "tokens.txt"), ModelBytes);
+        var installer = Installer(client);
+        await installer.InstallAsync(SpeechModelVariant.English, null, CancellationToken.None);
+
+        installer.Delete(SpeechModelVariant.English);
+        Assert.Equal(["custom"], _root.EnumerateFileSystemInfos().Select(entry => entry.Name));
+        Assert.Single(custom.EnumerateFiles());
+    }
+
     private string Destination => Path.Combine(_root.FullName, TestModel.Folder);
 
     private SpeechModelInstaller Installer(HttpClient client, SpeechModelVariant variant = SpeechModelVariant.English) =>

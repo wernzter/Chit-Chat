@@ -13,7 +13,7 @@ struct HUDView: View {
         switch controller.state {
         case .starting: "Preparing speech engine"
         case .listening: "Listening"
-        case .finishing: controller.enhancing ? "Enhancing with OpenAI" : "Transcribing"
+        case .finishing: controller.enhancing ? "Enhancing text" : "Transcribing"
         case .error(let message): message
         case .idle: "Dictation idle"
         }

@@ -56,20 +56,20 @@ struct OpenAIClientTests {
             let data = Data(#"{"data":[{"id":"gpt-4.1-nano"},{"id":"gpt-audio"},{"id":"gpt-image-1"},{"id":"text-embedding-3-small"},{"id":"o3"},{"id":"ft:gpt-4.1:example"}]}"#.utf8)
             return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         })
-        #expect(try await client.models(key: "test") == ["ft:gpt-4.1:example", "gpt-4.1-nano", "o3"])
+        #expect(try await client.models(key: "test").map(\.id) == ["ft:gpt-4.1:example", "gpt-4.1-nano", "o3"])
     }
 
     @Test func httpErrorDoesNotExposeResponseBody() async throws {
         let client = OpenAIClient(transport: { request in
             (Data("sensitive echoed input".utf8), HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!)
         })
-        await #expect(throws: OpenAIError.http(401)) {
+        await #expect(throws: AIError.http(401)) {
             try await client.enhance("words", key: "test", model: "gpt-4.1", prompt: "Edit.")
         }
     }
 
-    @Test(arguments: [OpenAIReasoningEffort.off, .low, .medium, .high, .xhigh])
-    func encodesSelectedReasoningEffort(effort: OpenAIReasoningEffort) async throws {
+    @Test(arguments: [ReasoningEffort.off, .low, .medium, .high, .xhigh])
+    func encodesSelectedReasoningEffort(effort: ReasoningEffort) async throws {
         let client = OpenAIClient(transport: { request in
             let data = try #require(request.httpBody)
             let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -82,26 +82,26 @@ struct OpenAIClientTests {
     @Test func unsupportedEffortNeverReachesAPI() async {
         let client = OpenAIClient(transport: { _ in
             Issue.record("An unsupported effort reached the network")
-            throw OpenAIError.invalidResponse
+            throw AIError.invalidResponse
         })
         for model in ["gpt-6-astra", "gpt-5", "gpt-5.4-pro", "gpt-4.1-nano", "custom-model"] {
-            await #expect(throws: OpenAIError.unsupportedEffort) {
+            await #expect(throws: AIError.unsupportedEffort) {
                 try await client.enhance("words", key: "test", model: model, prompt: "Edit.", effort: .off)
             }
         }
     }
 
     @Test func reasoningContractsMatchSnapshotsWithoutGuessingVariantCapabilities() {
-        #expect(OpenAIReasoning.options(for: "gpt-5.4-mini-2026-03-17") == [.modelDefault, .off, .low, .medium, .high, .xhigh])
-        #expect(OpenAIReasoning.options(for: "gpt-5.4-pro") == [.modelDefault, .medium, .high, .xhigh])
-        #expect(OpenAIReasoning.options(for: "gpt-5.4-mystery") == [.modelDefault])
-        #expect(OpenAIReasoning.options(for: "gpt-5.2-chat-latest") == [.modelDefault])
-        #expect(OpenAIReasoning.options(for: "gpt-6-astra").contains(.max))
-        #expect(!OpenAIReasoning.options(for: "gpt-6-astra").contains(.off))
+        #expect(AIReasoning.options(for: "gpt-5.4-mini-2026-03-17", provider: .openAI) == [.modelDefault, .off, .low, .medium, .high, .xhigh])
+        #expect(AIReasoning.options(for: "gpt-5.4-pro", provider: .openAI) == [.modelDefault, .medium, .high, .xhigh])
+        #expect(AIReasoning.options(for: "gpt-5.4-mystery", provider: .openAI) == [.modelDefault])
+        #expect(AIReasoning.options(for: "gpt-5.2-chat-latest", provider: .openAI) == [.modelDefault])
+        #expect(AIReasoning.options(for: "gpt-6-astra", provider: .openAI).contains(.max))
+        #expect(!AIReasoning.options(for: "gpt-6-astra", provider: .openAI).contains(.off))
     }
 }
 
-@MainActor struct OpenAIEnhancementTests {
+@MainActor struct AIEnhancementTests {
     private func defaults() -> (UserDefaults, String) {
         let name = "ChitChatTests.\(UUID())"
         return (UserDefaults(suiteName: name)!, name)
@@ -110,13 +110,13 @@ struct OpenAIClientTests {
     @Test func preferencesPersistButEnhancementDefaultsOff() {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, readKey: { nil })
+        let ai = AIEnhancement(defaults: defaults, readKey: { _ in nil })
         #expect(!ai.enabled)
         ai.enabled = true
         ai.model = "custom"
         ai.prompt = "Translate to French."
         ai.sort = .speed
-        let reloaded = OpenAIEnhancement(defaults: defaults, readKey: { nil })
+        let reloaded = AIEnhancement(defaults: defaults, readKey: { _ in nil })
         #expect(reloaded.enabled)
         #expect(reloaded.model == "custom")
         #expect(reloaded.prompt == "Translate to French.")
@@ -127,18 +127,18 @@ struct OpenAIClientTests {
     @Test func disabledDoesNotReadKeyOrSendText() async throws {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, readKey: { Issue.record("Read a key while disabled"); return nil })
+        let ai = AIEnhancement(defaults: defaults, readKey: { _ in Issue.record("Read a key while disabled"); return nil })
         #expect(try await ai.enhance("Local text") == "Local text")
     }
 
     @Test func missingKeyAndNetworkFailurePreserveLocalText() async throws {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let missing = OpenAIEnhancement(defaults: defaults, readKey: { nil })
+        let missing = AIEnhancement(defaults: defaults, readKey: { _ in nil })
         missing.enabled = true
         #expect(try await missing.enhance("Keep this") == "Keep this")
         #expect(missing.lastDictationStatus?.contains("Add an API key") == true)
-        let unavailable = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { _ in throw URLError(.timedOut) }), readKey: { "test" })
+        let unavailable = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { _ in throw URLError(.timedOut) }), readKey: { _ in "test" })
         #expect(try await unavailable.enhance("Keep all of this") == "Keep all of this")
         #expect(unavailable.lastDictationStatus?.contains("timed out") == true)
     }
@@ -146,23 +146,23 @@ struct OpenAIClientTests {
     @Test func canceledEnhancementDoesNotReturnTextForInsertion() async {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { _ in throw CancellationError() }), readKey: { "test" })
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { _ in throw CancellationError() }), readKey: { _ in "test" })
         ai.enabled = true
         await #expect(throws: CancellationError.self) { try await ai.enhance("Never insert this") }
         #expect(ai.lastDictationStatus == nil)
     }
 
     @Test func speedRankingPutsUnknownLastWithStableAlphabeticTies() {
-        #expect(OpenAIEnhancement.sorted(["unknown", "slow", "fast-b", "fast-a"], by: .speed,
+        #expect(AIEnhancement.sorted(["unknown", "slow", "fast-b", "fast-a"], by: .speed,
             timings: ["slow": 3, "fast-a": 1, "fast-b": 1]) == ["fast-a", "fast-b", "slow", "unknown"])
     }
 
     @Test func onlyStandardSpeedTestUpdatesRanking() async {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             (OpenAIClientTests.completed, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }), readKey: { "test" })
+        }), readKey: { _ in "test" })
         ai.prompt = "Custom editing instructions"
         await ai.testModel(speedOnly: false)
         #expect(ai.timings.isEmpty)
@@ -176,7 +176,7 @@ struct OpenAIClientTests {
     @Test func effortIsRememberedPerModelAndSurvivesRelaunch() {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, readKey: { nil })
+        let ai = AIEnhancement(defaults: defaults, readKey: { _ in nil })
         ai.model = "gpt-5.4-mini"
         ai.effort = .high
         ai.model = "gpt-5.1"
@@ -185,7 +185,7 @@ struct OpenAIClientTests {
         ai.model = "gpt-4.1-nano"
         ai.effort = .high
         #expect(ai.effort == .modelDefault)
-        let reloaded = OpenAIEnhancement(defaults: defaults, readKey: { nil })
+        let reloaded = AIEnhancement(defaults: defaults, readKey: { _ in nil })
         #expect(reloaded.effort(for: "gpt-5.4-mini") == .high)
         #expect(reloaded.effort(for: "gpt-5.1") == .off)
         #expect(reloaded.effort(for: "gpt-4.1-nano") == .modelDefault)
@@ -195,12 +195,12 @@ struct OpenAIClientTests {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(["gpt-5.4-mini": 2.5], forKey: "openAI.timings")
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             let data = try #require(request.httpBody)
             let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
             #expect((body["reasoning"] as? [String: String])?["effort"] == "low")
             return (OpenAIClientTests.completed, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }), readKey: { "test" })
+        }), readKey: { _ in "test" })
         #expect(ai.timings[ai.model] == 2.5)
         ai.effort = .low
         #expect(ai.timings[ai.model] == nil)
@@ -211,7 +211,7 @@ struct OpenAIClientTests {
         #expect(ai.timings[ai.model] == nil)
         ai.effort = .modelDefault
         #expect(ai.timings[ai.model] == 2.5)
-        let reloaded = OpenAIEnhancement(defaults: defaults, readKey: { nil })
+        let reloaded = AIEnhancement(defaults: defaults, readKey: { _ in nil })
         reloaded.effort = .low
         #expect(reloaded.timings[reloaded.model] == lowTiming)
     }
@@ -219,12 +219,12 @@ struct OpenAIClientTests {
     @Test func realEnhancementUsesSavedEffort() async throws {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             let data = try #require(request.httpBody)
             let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
             #expect((body["reasoning"] as? [String: String])?["effort"] == "none")
             return (OpenAIClientTests.completed, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }), readKey: { "test" })
+        }), readKey: { _ in "test" })
         ai.enabled = true
         ai.effort = .off
         #expect(try await ai.enhance("Local text") == "Polished text.")

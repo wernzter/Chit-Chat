@@ -28,7 +28,8 @@ public sealed class PlatformServices : IPlatformServices
     public ITextInjector CreateTestOutput(nint window) => new SendInputTextInjector { ExpectedWindow = window };
 
     /// <inheritdoc />
-    public IOpenAiKeyStore CreateOpenAiKeyStore() => new CredentialManagerOpenAiKeyStore();
+    public IApiKeyStore CreateApiKeyStore(AiProvider provider) =>
+        new CredentialManagerApiKeyStore(provider == AiProvider.Claude ? "ChitChat/Claude" : "ChitChat/OpenAI");
 
     /// <inheritdoc />
     public IDisposable MutePlayback() => new RecordingFeedback();

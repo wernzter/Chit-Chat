@@ -4,8 +4,10 @@ Open **Speech engine** in the sidebar and download a model before recording.
 
 - **Parakeet** transcribes after you stop. Choose English or multilingual, or
   [use an existing model folder](../docs/PARAKEET-WINDOWS.md).
-- **Live speech** shows provisional text in the main window as you speak. Download the
-  English Zipformer model for this mode. Both modes run on this computer.
+- **Zipformer** shows provisional English text in the main window as you speak.
+
+Both run on this computer. Select **Use** to switch between installed models, or **Delete**
+to remove a downloaded model you are not using.
 
 Hold **Right Ctrl** to record and release to finish, or tap once to start and again to stop.
 **Recording** lets you change the shortcut, choose indicator positions, control the two
@@ -19,13 +21,15 @@ the text available in the notification area. In supported editors, correcting an
 word can offer a dictionary entry with a 10-second cancel countdown. You can also edit,
 copy, and delete saved transcripts from **History**.
 
-**Text & AI** includes basic local cleanup and optional on-device smart cleanup with a
-local Ollama model. **OpenAI** lets you save and test an API key, choose a model, compare
-measured speed, and test your prompt. Enabling OpenAI sends the transcript and prompt
-to OpenAI. The key is stored in Windows Credential Manager. **Access & data** opens
-local files under `%LOCALAPPDATA%\ChitChat` and Windows microphone privacy settings.
-It also offers **Check for updates**. Chit-Chat checks GitHub at launch and daily while open.
-When a newer release is available, the notice opens the download page on request.
+**Cleanup** includes basic local cleanup and optional on-device smart cleanup with a
+local Ollama model. **AI enhancement** polishes transcripts with OpenAI or Claude. For each
+provider you can save and test an API key, choose a model and reasoning effort, and compare
+measured speed. The prompt is shared. A provider switch applies to your next recording. Turning it on sends the transcript and prompt to the
+chosen provider, OpenAI or Anthropic, which bills your API account. Keys are stored in
+Windows Credential Manager. **Access & data** opens local files under `%LOCALAPPDATA%\ChitChat`
+and Windows microphone privacy settings. It also offers **Check for updates**. Chit-Chat
+checks GitHub at launch and daily while open. When a newer release is available, the notice
+opens the download page on request.
 
 ## Build from source
 

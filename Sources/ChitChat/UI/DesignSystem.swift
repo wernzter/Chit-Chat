@@ -53,6 +53,10 @@ enum DS {
         static let recoveryHeight: CGFloat = 170
         static let screenInset: CGFloat = 24
     }
+    enum Speech {
+        /// Both Parakeet downloads are within a few megabytes of this.
+        static let modelSize = "470 MB"
+    }
     enum Preferences {
         static let wordCountFieldWidth: CGFloat = 80
         static let watchSecondsFieldWidth: CGFloat = 80

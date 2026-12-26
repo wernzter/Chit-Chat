@@ -1,16 +1,16 @@
 import Observation
 
 enum AppPage: String, CaseIterable {
-    case history, dictionary, recording, speech, cleanup, openAI, access, setup
+    case history, dictionary, recording, speech, cleanup, enhancement, access, setup
 
     var title: String {
         switch self {
         case .history: "History"
         case .dictionary: "Dictionary"
         case .recording: "Recording"
-        case .speech: "Speech engine"
-        case .cleanup: "Text & AI"
-        case .openAI: "OpenAI"
+        case .speech: "Speech"
+        case .cleanup: "Cleanup"
+        case .enhancement: "AI enhancement"
         case .access: "Access & data"
         case .setup: "Check my setup"
         }
@@ -22,7 +22,7 @@ enum AppPage: String, CaseIterable {
         case .recording: "waveform"
         case .speech: "mic"
         case .cleanup: "text.badge.checkmark"
-        case .openAI: "sparkles"
+        case .enhancement: "sparkles"
         case .access: "lock.shield"
         case .setup: "checkmark.circle"
         }
@@ -32,7 +32,7 @@ enum AppPage: String, CaseIterable {
         case .recording: .recording
         case .speech: .speech
         case .cleanup: .cleanup
-        case .openAI: .openAI
+        case .enhancement: .enhancement
         case .access: .access
         default: nil
         }

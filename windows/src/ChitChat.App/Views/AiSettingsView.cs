@@ -91,7 +91,7 @@ public sealed class AiSettingsView : UserControl
                 ViewKit.Field("Minimum words for AI", _minimum),
                 ViewKit.Caption("Shorter dictations stay on this PC. Set 0 to remove the minimum."))),
             ViewKit.Section("Provider", providers,
-                ViewKit.Caption("Each provider keeps its own key, model, and reasoning effort."), _providerStatus),
+                ViewKit.Caption("Each provider keeps its own key, model, and reasoning effort. A switch applies to your next recording."), _providerStatus),
             ViewKit.Card(ViewKit.Column(_keyHeading, _keyState, ViewKit.Split(_key, _saveKey),
                 Actions(_testConnection, _removeKey, _keyLink), _keyStatus, _keyNote)),
             ViewKit.Section("Model & speed",

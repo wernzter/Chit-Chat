@@ -24,7 +24,7 @@ copy, and delete saved transcripts from **History**.
 **Cleanup** includes basic local cleanup and optional on-device smart cleanup with a
 local Ollama model. **AI enhancement** polishes transcripts with OpenAI or Claude. For each
 provider you can save and test an API key, choose a model and reasoning effort, and compare
-measured speed. The prompt is shared. Turning it on sends the transcript and prompt to the
+measured speed. The prompt is shared. A provider switch applies to your next recording. Turning it on sends the transcript and prompt to the
 chosen provider, OpenAI or Anthropic, which bills your API account. Keys are stored in
 Windows Credential Manager. **Access & data** opens local files under `%LOCALAPPDATA%\ChitChat`
 and Windows microphone privacy settings. It also offers **Check for updates**. Chit-Chat

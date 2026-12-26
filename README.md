@@ -170,8 +170,9 @@ Chit-Chat can leave outputs muted; unmute them in the system Sound controls.
 Open **Settings → AI enhancement**, choose **OpenAI** or **Claude**, paste an API key, and choose
 **Save & test**. Pick a model and reasoning effort, then switch on **Enhance dictation**. It is
 off by default. Each provider remembers its own key, model, efforts, and measured speeds. The
-prompt and the on/off switch are shared. If you change provider after a recording starts, that
-dictation keeps its local text and the new provider is used from the next recording.
+prompt and the on/off switch are shared. A provider switch applies to your
+next recording. If the choice differs from the one selected when a recording started, that
+dictation uses its local text.
 
 **Refresh models** (the arrow beside the model) lists the models available to your account.
 OpenAI’s list is filtered to likely text models. **Use a model that isn’t listed** accepts any

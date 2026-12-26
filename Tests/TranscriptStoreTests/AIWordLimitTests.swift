@@ -58,10 +58,10 @@ struct AIWordLimitTests {
         let name = "ChitChatWordLimitTests.\(UUID())"
         let isolated = UserDefaults(suiteName: name)!
         defer { isolated.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: isolated, client: OpenAIClient(transport: { _ in
+        let ai = AIEnhancement(defaults: isolated, openAI: OpenAIClient(transport: { _ in
             Issue.record("A short dictation reached OpenAI")
-            throw OpenAIError.invalidResponse
-        }), readKey: { Issue.record("A short dictation read the API key"); return nil })
+            throw AIError.invalidResponse
+        }), readKey: { _ in Issue.record("A short dictation read the API key"); return nil })
         ai.enabled = true
         #expect(try await ai.enhance("Please send this now.", originalText: "please send this now", minimumWords: 5)
                 == "Please send this now.")
@@ -72,12 +72,12 @@ struct AIWordLimitTests {
         let name = "ChitChatWordLimitTests.\(UUID())"
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             let body = try #require(JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
-            #expect(body["input"] as? String == OpenAIClient.input("Please send this now."))
+            #expect(body["input"] as? String == TranscriptFraming.input("Please send this now."))
             return (OpenAIClientTests.completed,
                     HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }), readKey: { "test-only-key" })
+        }), readKey: { _ in "test-only-key" })
         ai.enabled = true
         #expect(try await ai.enhance("Please send this now.", originalText: "um please send this now", minimumWords: 5)
                 == "Polished text.")

@@ -2,7 +2,7 @@
 
 On-device dictation for macOS 26 and Windows. Record using a custom keyboard shortcut or the app's
 Record button. Chit-Chat transcribes with the selected speech engine, cleans up the text,
-optionally enhances it through OpenAI, applies your dictionary, and inserts the result into the focused text field.
+optionally enhances it through OpenAI or Claude, applies your dictionary, and inserts the result into the focused text field.
 
 See [Chit-Chat on Windows](windows/README.md) for the Windows setup and settings. The
 instructions below describe the macOS build.
@@ -72,12 +72,20 @@ stops the microphone and cancels unfinished tests. Tests can be retried independ
 
 ## Speech and text
 
-Choose one engine in Settings or the menu bar:
+Choose one engine under **Settings → Speech**. The menu bar lists the engines that are ready to use:
 
 - **Apple:** local transcription through `SpeechAnalyzer` / `SpeechTranscriber`, with live
   text while speaking. macOS downloads and manages the language models.
-- **Parakeet v3:** local transcription through FluidAudio and CoreML, processing the
-  recording when you stop. Its model requires a one-time download of roughly 470 MB.
+- **Parakeet v2:** English only. Local transcription through FluidAudio and CoreML,
+  processing the recording when you stop.
+- **Parakeet v3:** the multilingual version, for 25 European languages. Installs that already
+  used Parakeet stay on v3.
+
+Each Parakeet model is a one-time download of roughly 470 MB. **Download** shows progress and
+switches to the model when it is ready. Canceling keeps the finished part, so the next attempt
+resumes. **Delete** removes a model you are not using. FluidAudio keeps the files in
+`~/Library/Application Support/FluidAudio/Models`, shared with other apps that use it. Only the
+selected model stays in memory.
 
 Basic cleanup removes fillers, fixes spacing and punctuation, and supports spoken line
 breaks. Optional smart cleanup uses Apple's on-device Foundation Models when available.
@@ -122,7 +130,7 @@ the bundle identity, so the renamed app needs its own Accessibility and micropho
 ## Settings
 
 Chit-Chat uses one resizable window with a sidebar for **History**, **Dictionary**, and all
-settings. **Settings…** from the app/menu-bar menu or **⌘,** opens the last settings page in
+settings. The sidebar shows the current engine and enhancement model. **Settings…** from the app/menu-bar menu or **⌘,** opens the last settings page in
 that same window, even if you closed it. **Check my setup** also lives in the sidebar.
 
 The interface uses system typography, clean light/dark surfaces, and a blue accent.
@@ -131,9 +139,9 @@ Record remains available in the header while browsing pages.
 Settings include:
 
 - **Recording:** custom shortcut, tap/hold instructions, indicator placement, recording sounds, mute audio while listening, and the background edit-watch duration.
-- **Speech engine:** Apple or Parakeet, model status, and Parakeet download/preparation.
-- **Text & AI:** basic cleanup, smart cleanup, live Apple Intelligence status, and a link to its system settings.
-- **OpenAI:** optional cloud enhancement, API key, model selection, measured speed sorting, and an editable prompt with a sample preview.
+- **Speech:** Apple, Parakeet v2 or Parakeet v3, with download, progress, and deletion.
+- **Cleanup:** basic cleanup, smart cleanup, and Apple Intelligence status.
+- **AI enhancement:** optional cloud enhancement through OpenAI or Claude, with an API key, model, reasoning effort and measured speed for each, and a shared prompt with a sample preview.
 - **Dictionary:** automatic-learning rules and the full dictionary editor.
 - **Access & data:** current microphone/Accessibility permissions and local data locations.
 
@@ -157,75 +165,69 @@ switch use their volume controls, restoring the previous volume afterward. A mes
 appears under the setting for devices that cannot be controlled by macOS. Force-quitting
 Chit-Chat can leave outputs muted; unmute them in the system Sound controls.
 
-## OpenAI enhancement (macOS)
+## AI enhancement (macOS)
 
-Open **Settings → OpenAI**, enter your API key, and choose **Save key**. **Refresh models**
-checks the connection and lists likely text models available to your account. Choose a model
-(or enter a custom model ID), edit the prompt, and use **Test my prompt** to preview a sample.
-Switch on **Enhance dictation with OpenAI** when ready. It is off by default.
+Open **Settings → AI enhancement**, choose **OpenAI** or **Claude**, paste an API key, and choose
+**Save & test**. Pick a model and reasoning effort, then switch on **Enhance dictation**. It is
+off by default. Each provider remembers its own key, model, efforts, and measured speeds. The
+prompt and the on/off switch are shared.
 
-**Minimum words for AI** defaults to **5**, and can be changed under **Text & AI** or
-**OpenAI**. Dictations below this count skip both Apple AI cleanup and OpenAI enhancement;
+**Refresh models** (the arrow beside the model) lists the models available to your account.
+OpenAI’s list is filtered to likely text models. **Use a model that isn’t listed** accepts any
+model ID.
+
+**Minimum words for AI** defaults to **5**, and can be changed under **Cleanup** or
+**AI enhancement**. Dictations below this count skip both Apple AI cleanup and AI enhancement;
 basic local cleanup (if enabled) and dictionary corrections still apply. The original
 transcript is counted before cleanup: whitespace-separated words and numbers count;
 punctuation-only tokens do not. Exactly 5 words qualifies at the default. Set 0 to remove
-the minimum. Manual prompt previews and speed tests still run on demand.
+the minimum. Prompt previews and speed tests still run on demand.
 
-**Reasoning effort** offers **Off** where a model supports disabling reasoning, plus its
-documented effort levels. **Model default** omits the parameter, preserving the model’s
-normal behavior. Choices are remembered per model and apply to dictation and both types of
-sample test. Models that require reasoning do not offer Off; unknown/custom models use
-the API default until their capabilities are verified. Higher effort may exceed the
-dictation request timeout, in which case the local-text fallback still applies.
+**Reasoning effort** offers the levels a model supports, and **Off** where reasoning can be
+disabled. **Model default** omits the parameter. Choices are remembered per model and apply to
+dictation and every test. Claude models start at **Low**, because dictation waits for the reply;
+OpenAI models start at Model default. Higher effort may exceed the request timeout, in which
+case the local text is used.
 
-The capability table uses the official [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-and model pages, including [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini),
-[GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol), and
-[GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra). It matches exact
-model aliases and dated snapshots rather than guessing support from a family prefix.
+Effort levels come from a table of exact model names in `AIReasoning.swift`, based on the
+[OpenAI](https://developers.openai.com/api/docs/guides/reasoning) and
+[Claude](https://platform.claude.com/docs/en/build-with-claude/effort) documentation. Claude’s
+model list also reports effort levels, so refreshing it covers models released later. Unknown
+models use the API default.
 
-The key is stored locally in `~/Library/Application Support/ChitChat/Private/openai-api-key`
-with owner-only permissions (directory 0700, file 0600), outside the app bundle and repository.
-It is not encrypted by Chit-Chat and is never logged. Existing Keychain keys are migrated
-once when macOS allows access without a password prompt; otherwise, paste the key into
-Settings once. Dictation never accesses Keychain. The prompt, model choice,
-and speed measurements are saved locally. With enhancement on, transcripts and your prompt
-are sent to OpenAI; microphone audio stays local. API usage requires API billing, separate
-from a ChatGPT subscription. Each sample test also uses API tokens.
+Keys are stored locally in `~/Library/Application Support/ChitChat/Private` as `openai-api-key`
+and `claude-api-key`, with owner-only permissions (directory 0700, file 0600), outside the app
+bundle and repository. They are not encrypted by Chit-Chat and are never logged. Older OpenAI
+Keychain keys are migrated once when macOS allows access without a password prompt; otherwise,
+paste the key into Settings once. With enhancement on, transcripts and your prompt are sent to
+the chosen provider; microphone audio stays local. Usage is billed to your API account, separate
+from a ChatGPT or Claude subscription.
 
-**Test connection** beside the API key sends a short sample using the selected model and
-reasoning effort. It reports success or a missing/rejected key, model access, quota, or
-network failure. With a newly entered key, **Save & test connection** saves it first.
-Changing the key, model, or effort clears the previous result. Testing does not enable
-enhancement, insert text, or send your recordings; each test uses paid API tokens.
-
-**Measure selected model’s speed** times the same short sample and default prompt. Test the
-models you want to compare, then sort by **Fastest tested**. Untested models appear last.
-Measurements are stored separately for each model and effort level. The ranking uses each
-model’s currently remembered effort; changing effort shows an untested result until that
-combination is measured. Existing measurements belong to Model default.
-These are last measured round-trip times, including the network, not promised latency;
-longer dictations and different prompts will take different amounts of time. The models
-endpoint supplies no speed or Responses-compatibility metadata, so test a model before use.
+**Test connection** sends a short sample with the selected model and effort, and reports success
+or a rejected key, model access, quota, billing, or network failure. It never enables enhancement,
+inserts text, or sends your recordings. **Measure** times the same sample with the default prompt;
+sort by **Fastest tested** to compare models. Times include the network and are stored for each
+model and effort. **Try prompt on a sample** previews your own prompt. All three use paid tokens.
 
 Processing order: speech transcription → optional local cleanup (basic or Apple AI) →
-optional OpenAI enhancement → dictionary corrections → insertion. OpenAI enhancement works
-even when local cleanup is off. A failed, refused, incomplete, or timed-out API response
-preserves the local text; the last result or fallback reason appears in Settings and the
-menu bar. Canceling a recording session also cancels any enhancement request.
+optional AI enhancement → dictionary corrections → insertion. Enhancement works even when local
+cleanup is off. A failed, refused, incomplete, or timed-out response preserves the local text;
+the last result or fallback reason appears in Settings and the menu bar. Canceling a recording
+session also cancels any enhancement request.
 
-The client uses the [Responses API](https://developers.openai.com/api/docs/guides/text),
-with the editable prompt as `instructions`, the transcript as `input`, and `store: false`.
-This disables response storage for retrieval; it is not a claim of zero data retention.
-Model discovery uses [List models](https://developers.openai.com/api/reference/resources/models/methods/list).
+OpenAI requests use the [Responses API](https://developers.openai.com/api/docs/guides/text)
+with `store: false`, which disables response storage for retrieval but is not a claim of zero
+data retention. Claude requests use the
+[Messages API](https://platform.claude.com/docs/en/api/messages); Anthropic’s standard API
+retention applies, and Claude Opus 5.6 requires 30-day retention.
 
 ## Code layout
 
 - `Sources/ChitChat/Core`: recording lifecycle, microphone capture, shortcuts, and insertion.
 - `Sources/ChitChat/Transcription`: Apple and Parakeet implementations of `TranscriptionEngine`.
-- `Sources/ChitChat/Formatting`: deterministic/on-device cleanup and the OpenAI API client.
-- `Sources/ChitChat/Support/OpenAIEnhancement.swift`: enhancement preferences, speed measurements, and fallback handling.
-- `Sources/ChitChat/Support/OpenAIKeyStore.swift`: local API-key storage and one-time legacy migration.
+- `Sources/ChitChat/Formatting`: deterministic/on-device cleanup, and the OpenAI and Claude API clients.
+- `Sources/ChitChat/Support/AIEnhancement.swift`: enhancement preferences, speed measurements, and fallback handling.
+- `Sources/ChitChat/Support/APIKeyStore.swift`: local API-key storage and one-time legacy migration.
 - `Sources/ChitChat/Support/TranscriptStore.swift`: persisted, observable transcription history.
 - `Sources/ChitChat/UI`: main window, settings, dictionary, and recording HUD.
 - `Sources/ShortcutKit`: shortcut matching, shortcut capture, and tap/hold behavior.

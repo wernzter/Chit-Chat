@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ChitChat
 
-@MainActor struct OpenAIConnectionTests {
+@MainActor struct AIConnectionTests {
     private func defaults() -> (UserDefaults, String) {
         let name = "ChitChatConnectionTests.\(UUID())"
         return (UserDefaults(suiteName: name)!, name)
@@ -11,36 +11,36 @@ import Testing
     @Test func missingKeyFailsWithoutSendingRequest() async {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { _ in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { _ in
             Issue.record("Sent a request without a saved key")
-            throw OpenAIError.missingKey
-        }), readKey: { nil })
+            throw AIError.missingKey
+        }), readKey: { _ in nil })
         await ai.testConnection()
-        #expect(ai.connectionTest == .failed(OpenAIError.missingKey.localizedDescription))
+        #expect(ai.connectionTest == .failed(AIError.missingKey.message(for: .openAI)))
         #expect(!ai.busy)
     }
 
     @Test func verifiesSavedKeyWithSelectedModelAndEffortWithoutChangingDictation() async throws {
         let (defaults, name) = defaults()
-        let store = OpenAIKeyStore(fileURL: FileManager.default.temporaryDirectory
+        let store = APIKeyStore(fileURL: FileManager.default.temporaryDirectory
             .appendingPathComponent("\(name)/key"))
         defer {
             defaults.removePersistentDomain(forName: name)
             try? FileManager.default.removeItem(at: store.fileURL.deletingLastPathComponent())
         }
-        let sample = OpenAIEnhancement.speedSample, prompt = OpenAIEnhancement.defaultPrompt
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let sample = AIEnhancement.speedSample, prompt = AIEnhancement.defaultPrompt
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             #expect(request.url?.path == "/v1/responses")
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-only-connection")
             let data = try #require(request.httpBody)
             let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
             #expect(body["model"] as? String == "gpt-5.4-mini")
-            #expect(body["input"] as? String == OpenAIClient.input(sample))
-            #expect(body["instructions"] as? String == OpenAIClient.instructions(prompt))
+            #expect(body["input"] as? String == TranscriptFraming.input(sample))
+            #expect(body["instructions"] as? String == TranscriptFraming.instructions(prompt))
             #expect((body["reasoning"] as? [String: String])?["effort"] == "low")
             return (OpenAIClientTests.completed,
                     HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }), keyStore: store)
+        }), keyStore: { _ in store })
         #expect(ai.saveKey("test-only-connection"))
         ai.effort = .low
         ai.prompt = "User prompt is not needed for the connection check."
@@ -68,21 +68,21 @@ import Testing
     func reportsAPIRejectionsWithoutEchoingSecrets(status: Int) async {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             (Data("private API response body".utf8),
              HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
-        }), readKey: { "test-only-key" })
+        }), readKey: { _ in "test-only-key" })
         await ai.testConnection()
-        #expect(ai.connectionTest == .failed(OpenAIError.http(status).localizedDescription))
+        #expect(ai.connectionTest == .failed(AIError.http(status).message(for: .openAI)))
         #expect(!ai.busy)
     }
 
     @Test func timeoutReportsFailureAndClearsBusy() async {
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { _ in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { _ in
             throw URLError(.timedOut)
-        }), readKey: { "test-only-key" })
+        }), readKey: { _ in "test-only-key" })
         await ai.testConnection()
         guard case .failed(let reason) = ai.connectionTest else {
             Issue.record("Timeout was not shown as a failure"); return
@@ -94,11 +94,11 @@ import Testing
         let (defaults, name) = defaults()
         defer { defaults.removePersistentDomain(forName: name) }
         let gate = ConnectionGate()
-        let ai = OpenAIEnhancement(defaults: defaults, client: OpenAIClient(transport: { request in
+        let ai = AIEnhancement(defaults: defaults, openAI: OpenAIClient(transport: { request in
             await gate.wait()
             return (OpenAIClientTests.completed,
                     HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }), readKey: { "test-only-key" })
+        }), readKey: { _ in "test-only-key" })
         let test = Task { await ai.testConnection() }
         while !(await gate.started) { await Task.yield() }
         #expect(ai.connectionTest == .testing && ai.busy)

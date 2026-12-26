@@ -5,8 +5,11 @@ import Foundation
 actor ParakeetEngine: TranscriptionEngine {
     private static let samplesPerSecond: Double = 16_000
     private static let minimumSamples = 1_600
+    private let model: SpeechEngineChoice
     private var clip: Clip?
     private var opening = false
+
+    init(model: SpeechEngineChoice) { self.model = model }
 
     func preferredInputFormat() async -> AVAudioFormat? {
         AVAudioFormat(standardFormatWithSampleRate: Self.samplesPerSecond, channels: 1)
@@ -17,7 +20,7 @@ actor ParakeetEngine: TranscriptionEngine {
         opening = true
         defer { opening = false }
 
-        let recognizer = try await ParakeetModels.shared.manager()
+        let recognizer = try await ParakeetModels.shared.manager(for: model)
         try Task.checkCancellation()
 
         let output = AsyncThrowingStream<TranscriptionChunk, Error>.makeStream()
@@ -58,39 +61,72 @@ actor ParakeetEngine: TranscriptionEngine {
     }
 }
 
+/// Downloads, loads and removes the Parakeet models. FluidAudio owns the folder layout.
 actor ParakeetModels {
     static let shared = ParakeetModels()
 
-    nonisolated static var isDownloaded: Bool {
-        AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: .v3), version: .v3, encoderPrecision: .int8)
-    }
+    private var loads: [SpeechEngineChoice: Task<AsrManager, Error>] = [:]
+    private var loaded: Set<SpeechEngineChoice> = []
 
-    private enum Cache {
-        case empty
-        case inFlight(Task<AsrManager, Error>)
-        case available(AsrManager)
-    }
-
-    private var cache: Cache = .empty
-
-    func manager() async throws -> AsrManager {
-        switch cache {
-        case .available(let result):
-            return result
-        case .inFlight(let load):
-            return try await load.value
-        case .empty:
-            let load = Task {
-                let data = try await AsrModels.downloadAndLoad(version: .v3)
-                return AsrManager(models: data)
+    /// A finished load stays here so the next recording starts at once.
+    func manager(for model: SpeechEngineChoice) async throws -> AsrManager {
+        if let load = loads[model] { return try await load.value }
+        let load = Task {
+            // Repairs or resumes an incomplete download before loading.
+            let data = try await AsrModels.downloadAndLoad(version: model.parakeetVersion) { progress in
+                guard case .downloading(_, let files) = progress.phase, files > 0 else { return }
+                // The library reserves the second half of its range for compiling.
+                let fraction = min(progress.fractionCompleted * 2, 1)
+                Task { @MainActor in SettingsStatus.shared.downloadProgressed(model, to: fraction) }
             }
-            cache = .inFlight(load)
-            let outcome = await load.result
-            switch outcome {
-            case .success(let recognizer): cache = .available(recognizer)
-            case .failure: cache = .empty
-            }
-            return try outcome.get()
+            return AsrManager(models: data)
+        }
+        loads[model] = load
+        do {
+            let manager = try await load.value
+            loaded.insert(model)
+            return manager
+        } catch {
+            if loads[model] == load { loads[model] = nil }
+            throw error
         }
     }
+
+    /// Each loaded model holds hundreds of megabytes, so only the selected one stays in memory.
+    func unload(except selected: SpeechEngineChoice) {
+        for model in loaded where model != selected { forget(model) }
+    }
+
+    private func forget(_ model: SpeechEngineChoice) {
+        loaded.remove(model)
+        loads[model] = nil
+    }
+
+    /// The partial download stays on disk, so downloading again resumes it.
+    func cancel(_ model: SpeechEngineChoice) { loads[model]?.cancel() }
+
+    func remove(_ model: SpeechEngineChoice) throws {
+        // A load still reading these files would otherwise repair them by downloading again.
+        cancel(model)
+        forget(model)
+        try FileManager.default.removeItem(at: AsrModels.defaultCacheDirectory(for: model.parakeetVersion))
+    }
+
+    /// FluidAudio only checks that the model folders exist, which an interrupted download satisfies.
+    nonisolated static func isInstalled(_ model: SpeechEngineChoice) -> Bool {
+        let directory = AsrModels.defaultCacheDirectory(for: model.parakeetVersion)
+        return AsrModels.modelsExist(at: directory, version: model.parakeetVersion) && isComplete(directory)
+    }
+
+    nonisolated static func isComplete(_ directory: URL) -> Bool {
+        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        return !files.contains { $0.pathExtension == "partial" }
+            && files.filter { $0.pathExtension == "mlmodelc" }.allSatisfy {
+                FileManager.default.fileExists(atPath: $0.appendingPathComponent("coremldata.bin").path)
+            }
+    }
+}
+
+private extension SpeechEngineChoice {
+    var parakeetVersion: AsrModelVersion { self == .parakeetV2 ? .v2 : .v3 }
 }

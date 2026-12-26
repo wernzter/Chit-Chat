@@ -36,10 +36,8 @@ final class DictationController {
 
     init(formatter: (any TextFormatter)? = nil,
          makeEngine: @escaping @MainActor () -> any TranscriptionEngine = {
-             switch Settings.shared.engine {
-             case .apple: AppleSpeechEngine()
-             case .parakeet: ParakeetEngine()
-             }
+             let choice = Settings.shared.engine
+             return choice == .apple ? AppleSpeechEngine() : ParakeetEngine(model: choice)
          }) {
         self.formatter = formatter
         self.makeEngine = makeEngine
@@ -230,7 +228,7 @@ final class DictationController {
             basicFormatter: formatter ?? RuleBasedFormatter(), smartFormatter: formatter ?? FoundationModelFormatter())
         guard owns(recording) else { return }
 
-        let enhancement = OpenAIEnhancement.shared
+        let enhancement = AIEnhancement.shared
         if enhancement.enabled {
             enhancing = DictationCleanup.allowsAI(raw, minimumWords: minimum)
             do {

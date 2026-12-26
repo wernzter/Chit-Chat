@@ -3,10 +3,17 @@ import Observation
 import ShortcutKit
 
 enum SpeechEngineChoice: String, CaseIterable, Sendable {
-    case apple, parakeet
+    case apple, parakeetV2
+    // Installs that chose Parakeet before v2 was offered saved "parakeet" and use v3.
+    case parakeetV3 = "parakeet"
 
-    var showsLiveText: Bool { self == .apple }
-    var displayName: String { showsLiveText ? "Apple (streaming)" : "Parakeet (batch)" }
+    var displayName: String {
+        switch self {
+        case .apple: "Apple"
+        case .parakeetV2: "Parakeet v2"
+        case .parakeetV3: "Parakeet v3"
+        }
+    }
 }
 
 @MainActor

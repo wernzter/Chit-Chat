@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import ChitChat
 
-struct OpenAIKeyStoreTests {
-    private func store() -> OpenAIKeyStore {
-        OpenAIKeyStore(fileURL: FileManager.default.temporaryDirectory
+struct APIKeyStoreTests {
+    private func store() -> APIKeyStore {
+        APIKeyStore(fileURL: FileManager.default.temporaryDirectory
             .appendingPathComponent("ChitChatKeyTests-\(UUID())/openai-api-key"))
     }
 
@@ -14,7 +14,7 @@ struct OpenAIKeyStoreTests {
         #expect(try store.read() == nil)
         for value in ["test-only-first", "test-only-replacement"] {
             try store.save(value)
-            let reloaded = OpenAIKeyStore(fileURL: store.fileURL)
+            let reloaded = APIKeyStore(fileURL: store.fileURL)
             #expect(try reloaded.read() == value)
             let file = try manager.attributesOfItem(atPath: store.fileURL.path)
             let directory = try manager.attributesOfItem(atPath: store.fileURL.deletingLastPathComponent().path)
@@ -56,7 +56,7 @@ struct OpenAIKeyStoreTests {
         var reads = 0
         for _ in 0..<2 {
             _ = OpenAIKeyMigration.run(store: store, defaults: defaults, readLegacy: {
-                reads += 1; throw OpenAIError.missingKey
+                reads += 1; throw AIError.missingKey
             }, removeLegacy: { Issue.record("Deleted a key without migrating it") })
         }
         #expect(reads == 1)
@@ -74,10 +74,10 @@ struct OpenAIKeyStoreTests {
             return (OpenAIClientTests.completed,
                     HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         })
-        let ai = OpenAIEnhancement(defaults: defaults, client: client, keyStore: store)
+        let ai = AIEnhancement(defaults: defaults, openAI: client, keyStore: { _ in store })
         #expect(ai.saveKey(" test-only-local\n"))
         ai.enabled = true
-        let reloaded = OpenAIEnhancement(defaults: defaults, client: client, keyStore: store)
+        let reloaded = AIEnhancement(defaults: defaults, openAI: client, keyStore: { _ in store })
         for _ in 0..<3 { #expect(try await reloaded.enhance("Draft") == "Polished text.") }
         reloaded.removeKey()
         #expect(!reloaded.enabled)

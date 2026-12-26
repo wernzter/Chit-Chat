@@ -2,6 +2,10 @@ import AppKit
 import FoundationModels
 import Observation
 
+enum ModelActivity: Equatable {
+    case downloading(Double), preparing, canceling
+}
+
 /// Shared, refreshed status for the menu and Settings. Availability is not a preference:
 /// users may enable AI in advance, or disable it even while Apple's model is unavailable.
 @MainActor
@@ -12,9 +16,9 @@ final class SettingsStatus {
     private(set) var aiReady = false
     private(set) var accessibility = false
     private(set) var microphone = false
-    private(set) var parakeetInstalled = ParakeetModels.isDownloaded
-    private(set) var preparingParakeet = false
-    private(set) var modelError: String?
+    private(set) var installedModels = SettingsStatus.installed()
+    private(set) var modelActivity: [SpeechEngineChoice: ModelActivity] = [:]
+    private(set) var modelErrors: [SpeechEngineChoice: String] = [:]
 
     func refresh() {
         let availability = SystemLanguageModel(useCase: .general).availability
@@ -32,19 +36,65 @@ final class SettingsStatus {
         }
         accessibility = Permissions.hasAccessibility
         microphone = Permissions.hasMicrophone
-        parakeetInstalled = ParakeetModels.isDownloaded
+        installedModels = Self.installed()
     }
 
-    func prepareParakeet() {
-        guard !preparingParakeet else { return }
-        preparingParakeet = true
-        modelError = nil
+    /// Engines that can record without a download first. The current choice is always listed.
+    var readyEngines: [SpeechEngineChoice] {
+        SpeechEngineChoice.allCases.filter { $0 == .apple || $0 == Settings.shared.engine || installedModels.contains($0) }
+    }
+
+    /// Downloads and loads the model, then makes it the active engine.
+    func install(_ model: SpeechEngineChoice) {
+        guard modelActivity[model] == nil else { return }
+        modelActivity[model] = .preparing
+        modelErrors[model] = nil
         Task {
-            do { _ = try await ParakeetModels.shared.manager() }
-            catch { modelError = error.localizedDescription }
-            preparingParakeet = false
+            do {
+                _ = try await ParakeetModels.shared.manager(for: model)
+                if modelActivity[model] != .canceling { Settings.shared.engine = model }
+            } catch {
+                if modelActivity[model] != .canceling { modelErrors[model] = error.localizedDescription }
+            }
+            modelActivity[model] = nil
             refresh()
         }
+    }
+
+    func downloadProgressed(_ model: SpeechEngineChoice, to fraction: Double) {
+        guard let activity = modelActivity[model], activity != .canceling else { return }
+        modelActivity[model] = fraction < 1 ? .downloading(fraction) : .preparing
+    }
+
+    func cancelInstall(_ model: SpeechEngineChoice) {
+        guard modelActivity[model] != nil else { return }
+        modelActivity[model] = .canceling
+        Task { await ParakeetModels.shared.cancel(model) }
+    }
+
+    func removeModel(_ model: SpeechEngineChoice) {
+        guard model != Settings.shared.engine, modelActivity[model] == nil else { return }
+        modelErrors[model] = nil
+        Task {
+            do { try await ParakeetModels.shared.remove(model) }
+            catch { modelErrors[model] = error.localizedDescription }
+            refresh()
+        }
+    }
+
+    /// Parakeet takes about 20 seconds to load from disk. Doing it here keeps that wait out of
+    /// the next dictation, and frees the memory of a model that is no longer selected.
+    func prepareSelectedEngine() {
+        let engine = Settings.shared.engine
+        let warm = engine != .apple && ParakeetModels.isInstalled(engine)
+        Task.detached(priority: .utility) {
+            await ParakeetModels.shared.unload(except: engine)
+            if warm { _ = try? await ParakeetModels.shared.manager(for: engine) }
+        }
+    }
+
+    private static func installed() -> Set<SpeechEngineChoice> {
+        Set([.parakeetV2, .parakeetV3].filter(ParakeetModels.isInstalled))
     }
 
     static func openAppleIntelligence() {

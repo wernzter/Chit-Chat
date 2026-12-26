@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // property belongs to the panel, not to the activation policy.
         NSApp.setActivationPolicy(.regular)
         // Complete the noninteractive legacy-key migration before recording is enabled.
-        _ = OpenAIEnhancement.shared
+        _ = AIEnhancement.shared
 
         let listeningPanel = HUDPanel(controller: controller)
         hud = listeningPanel
@@ -90,15 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let needsShortcut = !controller.activate()
         if needsShortcut { Permissions.promptForAccessibility() }
 
-        // Parakeet's models take ~20s to load from disk, and that cost lands on whichever
-        // dictation touches them first — so the first hold after every launch would stall
-        // with the HUD showing nothing. Warm them in the background instead, but only when
-        // they're actually going to be used and are already downloaded.
-        if Settings.shared.engine == .parakeet, ParakeetModels.isDownloaded {
-            Task.detached(priority: .utility) {
-                _ = try? await ParakeetModels.shared.manager()
-            }
-        }
+        SettingsStatus.shared.prepareSelectedEngine()
+        observeEngine()
 
         beginStatusUpdates(recoverShortcut: needsShortcut)
         ReleaseUpdates.shared.onNoticeChange = { [weak self] in self?.refreshUpdateNotice() }
@@ -138,6 +131,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func observeEngine() {
+        withObservationTracking {
+            _ = Settings.shared.engine
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                SettingsStatus.shared.prepareSelectedEngine()
+                self?.observeEngine()
+            }
+        }
+    }
+
     private func observeRecovery() {
         withObservationTracking {
             _ = DictationRecovery.shared.items.count
@@ -170,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MenuContent: View {
     @State private var transcripts = TranscriptStore.shared
     @State private var recovery = DictationRecovery.shared
-    @State private var openAI = OpenAIEnhancement.shared
+    @State private var ai = AIEnhancement.shared
     @State private var settings = Settings.shared
     @State private var status = SettingsStatus.shared
     @State private var updates = ReleaseUpdates.shared
@@ -198,7 +202,7 @@ struct MenuContent: View {
             Button("Copy waiting dictation (\(recovery.items.count))") { recovery.copy(item) }
         }
         Picker("Speech engine", selection: $settings.engine) {
-            ForEach(SpeechEngineChoice.allCases, id: \.self) { choice in
+            ForEach(status.readyEngines, id: \.self) { choice in
                 Text(choice.displayName).tag(choice)
             }
         }
@@ -211,8 +215,8 @@ struct MenuContent: View {
         }
         Toggle("Recording sounds", isOn: $settings.soundEnabled)
         Toggle("Mute audio while listening", isOn: $settings.muteAudioWhileListening)
-        Toggle("OpenAI enhancement", isOn: $openAI.enabled)
-        if openAI.enabled, let result = openAI.lastDictationStatus { Text(result) }
+        Toggle("Enhance with \(ai.provider.name)", isOn: $ai.enabled)
+        if ai.enabled, let result = ai.lastDictationStatus { Text(result) }
         Divider()
         Button("Quit Chit-Chat") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
